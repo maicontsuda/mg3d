@@ -48,3 +48,6 @@
 .whatsapp-button:hover{background:#1fbe5a;}
 .secondary-checkout{margin-top:8px;opacity:.85;}
 .checkout-note{display:block;margin-top:10px;font-size:12px;opacity:.7;line-height:1.4;}
+
+/* Fotos da colecao de Natal: cena escura, sem blend screen */
+.product-image img[src^="/natal-"],.cart-item img[src^="/natal-"]{mix-blend-mode:normal;filter:none}

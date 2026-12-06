@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { products, categories, formatJPY } from './catalog'
 import { supabase } from './lib/supabase'
+import { fromDbProduct } from './lib/product-map'
 
 const ADMIN_EMAIL = 'maicontsuda@gmail.com'
 const AUTH_REDIRECT_URL = 'https://mg3d.vercel.app'
@@ -95,7 +96,10 @@ export default function Home() {
   const [cartOpen, setCartOpen] = useState(false)
   const [newsletter, setNewsletter] = useState('')
   const [subscribed, setSubscribed] = useState(false)
+  const [newsletterError, setNewsletterError] = useState('')
+  const [newsletterSaving, setNewsletterSaving] = useState(false)
   const [user, setUser] = useState(null)
+  const [dbOnline, setDbOnline] = useState(null)
   const [loginOpen, setLoginOpen] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
   const [loginEmail, setLoginEmail] = useState('')
@@ -129,6 +133,7 @@ export default function Home() {
         }
       }
       const { data } = await supabase.from('products').select('*').order('id')
+      if (mounted) setDbOnline(Array.isArray(data))
       if (mounted && data?.length) setAdminProducts(data.map(fromDbProduct))
     }
     load()
@@ -157,7 +162,7 @@ export default function Home() {
     await supabase.from('customers').upsert({ id: current.id, email: current.email, name: current.user_metadata?.full_name || current.email?.split('@')[0], phone: current.user_metadata?.phone || current.phone || null, is_admin: current.email?.toLowerCase() === ADMIN_EMAIL })
   }
 
-  function fromDbProduct(item) { return { ...item, desc: item.description || '', stock_quantity: Number(item.stock_quantity || 0), allow_preorder: item.allow_preorder !== false, photo_visible: item.photo_visible !== false, admin_file_url: item.admin_file_url || '', active: item.active !== false } }
+  // fromDbProduct vem de app/lib/product-map.js (compartilhado com a pagina de produto)
   function toDbProduct(product) { return { id: product.id, slug: product.slug || slugify(product.name), name: product.name, category: product.category, price: Number(product.price), stock_quantity: Math.max(0, Number(product.stock_quantity || 0)), allow_preorder: product.allow_preorder !== false, photo_visible: product.photo_visible !== false, admin_file_url: product.admin_file_url || null, color: product.color || '', badge: product.badge || '', image: product.image || '', description: product.desc || '', details: product.details || '', material: product.material || 'PLA', dimensions: product.dimensions || '', production: product.production || '', colors: product.colors || '', active: product.active !== false } }
 
   async function saveProduct(product) {
@@ -281,7 +286,7 @@ export default function Home() {
       `Subtotal: ${formatJPY(cartTotal)}`,
       frete,
       '',
-      'Pode me confirmar o prazo de produção e o frete para o meu CEP (〒)?',
+      'Pode me confirmar o prazo de produção e o frete para o meu endereço (〒)?',
     ].join('\n')
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer')
   }
@@ -295,13 +300,13 @@ export default function Home() {
     <div className="announcement"><Icon name="spark" size={15} /> FRETE GRÁTIS ACIMA DE ¥5.000 <span>·</span> PRECISÃO EM CADA CAMADA</div>
     <header className="site-header">
       <a className="brand" href="#top" aria-label="MG3D início"><img className="brand-logo" src="/logo-mg.webp" alt="MG 3D Print" /><span><em>M</em><strong>G</strong><i>3D</i><small>PRINT LAB</small></span></a>
-      <nav><a href="#colecao">Coleção</a><a href="#processo">Como fazemos</a><a href="#sobre">Sobre a MG3D</a></nav>
-      <div className="header-actions"><label className="search"><Icon name="search" size={18} /><input aria-label="Buscar produtos" placeholder="Buscar" value={query} onChange={e => setQuery(e.target.value)} /></label><button className="account-button" onClick={() => user ? (user.isAdmin ? setAdminOpen(true) : setAccountOpen(true)) : setLoginOpen(true)}>{user ? (user.isAdmin ? 'Painel admin' : 'Minha conta') : 'Entrar'}</button><button className="bag-button" onClick={() => setCartOpen(true)} aria-label="Abrir carrinho"><Icon name="bag" size={21} />{cartCount > 0 && <b>{cartCount}</b>}</button></div>
+      <nav><a href="#colecao">Coleção</a><a href="#processo">Como fazemos</a><a href="#sobre">Novidades</a></nav>
+      <div className="header-actions"><label className="search"><Icon name="search" size={18} /><input aria-label="Buscar produtos" placeholder="Buscar" value={query} onChange={e => setQuery(e.target.value)} /></label>{dbOnline !== false && <button className="account-button" onClick={() => user ? (user.isAdmin ? setAdminOpen(true) : setAccountOpen(true)) : setLoginOpen(true)}>{user ? (user.isAdmin ? 'Painel admin' : 'Minha conta') : 'Entrar'}</button>}<button className="bag-button" onClick={() => setCartOpen(true)} aria-label="Abrir carrinho"><Icon name="bag" size={21} />{cartCount > 0 && <b>{cartCount}</b>}</button></div>
     </header>
 
     <section className="hero" id="top">
       <div className="hero-copy"><p className="eyebrow"><span></span> Imprimindo design em 3D</p><p className="hero-slogan">Objetos que ganham forma.</p><h1>Inovação Em<br /><i>Cada Camada.</i></h1><p className="hero-text">Peças impressas em 3D para deixar seus espaços mais funcionais, mais bonitos e muito mais seus.</p><a className="button button-dark" href="#colecao">Explorar coleção <Icon name="arrow" size={17} /></a><div className="hero-note"><div className="avatar-stack"><span>✦</span><span>◌</span><span>✳</span></div><span>Feito em pequenos lotes<br /><strong>por quem acredita no detalhe.</strong></span></div></div>
-      <div className="hero-art"><div className="sun"></div><div className="orbit orbit-one"></div><div className="orbit orbit-two"></div><div className="hero-card card-back"></div><div className="hero-card card-front"><img src="https://res.cloudinary.com/dz5n4ul6j/image/upload/f_auto,q_auto,w_1100/v1788302531/vaso-orbital.jpg" alt="Vaso Orbital em ambiente" /></div><div className="hero-logo-plate"><img src="/logo-mg.webp" alt="MG 3D Print" /></div><span className="float-tag tag-top">01 / 06</span><span className="float-tag tag-bottom">Design + função</span></div>
+      <div className="hero-art"><div className="sun"></div><div className="orbit orbit-one"></div><div className="orbit orbit-two"></div><div className="hero-card card-back"></div><div className="hero-card card-front"><img src="/fantasma-coracao.jpg" alt="Fantasma do Coração, peça impressa em 3D" /></div><div className="hero-logo-plate"><img src="/logo-mg.webp" alt="MG 3D Print" /></div><span className="float-tag tag-top">MG3D · PRINT LAB</span><span className="float-tag tag-bottom">Design + função</span></div>
     </section>
 
     <section className="ticker"><span>IMPRESSO COM INTENÇÃO</span><span>✳</span><span>MENOS DESPERDÍCIO</span><span>✳</span><span>FEITO NO JAPÃO</span><span>✳</span><span>IMPRESSO COM INTENÇÃO</span></section>
@@ -310,9 +315,9 @@ export default function Home() {
 
     <section className="manifesto section" id="processo"><div className="manifesto-image"><div className="process-visual-art"><img className="process-logo" src="/logo-mg.webp" alt="Logo MG 3D Print" /></div><span className="process-caption">DO ARQUIVO<br /><i>AO OBJETO.</i></span></div><div className="manifesto-copy"><p className="eyebrow"><span></span> Nosso jeito de fazer</p><h2>Design consciente,<br /><i>sem linha de montagem.</i></h2><p>A gente acredita que uma boa peça nasce de uma boa pergunta: ela precisa existir? Cada produto MG3D é desenhado, impresso e finalizado por aqui, um de cada vez.</p><div className="values"><div><b>01</b><span><strong>Sob demanda</strong>produzimos o que você mais precisa.</span></div><div><b>02</b><span><strong>Material</strong>PLA, PETG e TPU — o material certo para cada produto.</span></div><div><b>03</b><span><strong>Feito por pessoas</strong>Do primeiro rascunho ao seu pacote.</span></div></div><a className="text-link" href="#sobre">Conheça nossa história <Icon name="arrow" size={16} /></a></div></section>
 
-    <section className="newsletter section" id="sobre"><div><p className="eyebrow"><span></span> Entre para o clube</p><h2>Novidades que<br /><i>valem espaço.</i></h2></div><div><p>Receba lançamentos, bastidores e uma dose de inspiração — sem spam, prometemos.</p>{subscribed ? <div className="success"><Icon name="check" size={18} /> Você está na lista. Até breve!</div> : <form onSubmit={e => { e.preventDefault(); if (newsletter) setSubscribed(true) }}><input type="email" required placeholder="seu melhor e-mail" value={newsletter} onChange={e => setNewsletter(e.target.value)} /><button aria-label="Cadastrar e-mail"><Icon name="arrow" size={18} /></button></form>}<small>Ao assinar, você concorda com nossa política de privacidade.</small></div></section>
+    <section className="newsletter section" id="sobre"><div><p className="eyebrow"><span></span> Entre para o clube</p><h2>Novidades que<br /><i>valem espaço.</i></h2></div><div><p>Receba lançamentos, bastidores e uma dose de inspiração — sem spam, prometemos.</p>{subscribed ? <div className="success"><Icon name="check" size={18} /> Você está na lista. Até breve!</div> : <form onSubmit={async e => { e.preventDefault(); const email = newsletter.trim().toLowerCase(); if (!email) return; setNewsletterSaving(true); setNewsletterError(''); const { error } = await supabase.from('newsletter_subscribers').insert({ email, source: 'site' }); setNewsletterSaving(false); if (error && error.code !== '23505') { setNewsletterError('Cadastro indisponível no momento. Me chama no Instagram @maicon_tsuda que eu te aviso das novidades.'); return } setSubscribed(true) }}><input type="email" required placeholder="seu melhor e-mail" value={newsletter} onChange={e => setNewsletter(e.target.value)} disabled={newsletterSaving} /><button aria-label="Cadastrar e-mail" disabled={newsletterSaving}><Icon name="arrow" size={18} /></button></form>}{newsletterError && <small className="form-error">{newsletterError}</small>}<small>Ao assinar, você concorda com nossa política de privacidade.</small></div></section>
 
-    <footer><div className="footer-brand"><a className="brand" href="#top"><img className="brand-logo" src="/logo-mg.webp" alt="MG 3D Print" /><span><em>M</em><strong>G</strong><i>3D</i><small>PRINT LAB</small></span></a><p>Objetos que ganham forma.<br />E um lugar na sua casa.</p></div><div className="footer-links"><div><b>Explorar</b><a href="#colecao">Coleção</a><a href="#processo">Nosso processo</a><a href="#sobre">Sobre nós</a></div><div><b>Ajuda</b><a href="#top">Envios e trocas</a><a href="#top">Cuidados com as peças</a><a href="#top">Fale com a gente</a></div></div><div className="footer-bottom"><span>© 2026 MG3D. Feito com intenção.</span><span>Instagram &nbsp;·&nbsp; Pinterest</span></div></footer>
+    <footer><div className="footer-brand"><a className="brand" href="#top"><img className="brand-logo" src="/logo-mg.webp" alt="MG 3D Print" /><span><em>M</em><strong>G</strong><i>3D</i><small>PRINT LAB</small></span></a><p>Objetos que ganham forma.<br />E um lugar na sua casa.</p></div><div className="footer-links"><div><b>Explorar</b><a href="#colecao">Coleção</a><a href="#processo">Nosso processo</a><a href="#processo">Sobre nós</a></div><div><b>Ajuda</b><a href="#top">Envios e trocas</a><a href="#top">Cuidados com as peças</a><a href="https://wa.me/818036318604" target="_blank" rel="noopener noreferrer">Fale com a gente</a></div></div><div className="footer-bottom"><span>© 2026 MG3D. Feito com intenção.</span><span>Instagram &nbsp;·&nbsp; Pinterest</span></div></footer>
 
     {loginOpen && <div className="overlay" onClick={() => setLoginOpen(false)}><section className="login-modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setLoginOpen(false)} aria-label="Fechar"><Icon name="x" /></button><p className="eyebrow"><span></span> Área exclusiva</p><h2>Entre na<br /><i>MG3D.</i></h2><p className="modal-copy">Acompanhe seus pedidos e tenha uma experiência mais pessoal.</p>{loginMessage && <p className="login-success">{loginMessage}</p>}<button className="google-login" type="button" onClick={handleGoogleLogin}><span className="google-g">G</span> Continuar com Google</button><div className="login-divider"><span>ou entre com e-mail</span></div><form onSubmit={handleLogin}><label>E-mail</label><input type="email" autoFocus required placeholder="voce@email.com" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} />{loginError && <small className="form-error">{loginError}</small>}<button className="button button-dark full" type="submit">Continuar <Icon name="arrow" size={17} /></button></form><small className="modal-foot">Ao continuar, você concorda com os termos da MG3D.</small></section></div>}
 
